@@ -27,8 +27,11 @@ the rim. On 2026-10-20 `proud` went from 1.0 to 0.5 in place (the user's choice:
 step, kept at 0.5 so that the rim's fillet never climbs above the mask if the stack is
 thicker than modelled): the walls wrap 0.5 mm further forward, nothing else moves, and
 both output folders were regenerated, so the files in `output/` are no longer the printed
-ones and the 0.5 mm rim is not printed yet. On 2026-10-27 the back face gained the maker's
-mark, "p64" engraved between the vent bands (`brand`, below), also unprinted; JLC3DP's
+ones (the 0.5 mm rim was first printed in the v7b order of 2026-10-29, below; v7a has not
+been printed with it). On 2026-10-27 the back face gained the maker's
+mark, "p64" engraved between the vent bands (`brand`, below), first printed in that same order: on the FDM PLA shell the mark is not
+very detailed but reads well (owner's report, 2026-12-03; that shell became a p64b given
+to a friend). JLC3DP's
 engineering review of the first order with it (2026-10-28, MJF nylon and FDM PLA, both
 v7b files) measured 0.22 mm walls inside the letters, and the outline was reworked the
 same day (`brand_spacing`, `brand_round`; the review is in
