@@ -425,7 +425,14 @@ stay plugged in, and the insert takes a drop of cyanoacrylate or a strip of tape
   for the MJF service part; the owner accepted it in writing the same day and production
   went ahead (order D2026102854500005 MJF PA12, D2026102854500011 FDM PLA). When the
   parts arrive, check the MJF back face for flatness against a table edge and that the
-  panel seats without rocking.
+  panel seats without rocking. Both parts arrived (owner's report, 2026-12-03, no
+  caliper figures yet): the nylon shell is flat enough to use, but its rim around the
+  LED matrix is visibly not straight, and the gap between the matrix and the rim is
+  wider than on the FDM shell printed from `_print.stl`. The owner judges the 0.45 mm
+  of the service file unjustified for MJF on that evidence. By the model the service
+  file adds only 0.15 mm per side at the rim (0.35 against 0.2 beside a 128.0 mm
+  board); the rest of the difference is the process, since an FDM opening prints
+  smaller (`print_clr`, a guess of 0.25 mm per side) and an MJF one does not.
 - p64b: the pegs are 2.2 mm pins; MJF nylon prints them fine, for FDM check the fit and
   sand if needed. The spot-faces sit on the bed face and become a 3.3 mm-wide bridge ring
   at the third layer, which is harmless.
