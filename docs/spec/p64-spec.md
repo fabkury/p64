@@ -365,6 +365,11 @@ Semantics are p3a's, unchanged:
   60 s when polled.
 - Refresh failures back off exponentially (30 s doubling to 15 min) and never block
   playback; the last successful index stays in use. At most two refreshes run at once.
+- When Makapix Club answers 429, every request to it (listings, downloads, views, likes,
+  pairing polls, renewals) waits the server's `Retry-After` (60 s when it gives none,
+  15 min at most); a like or play-this asked for meanwhile fails at once with the reason.
+  A file whose download fails three times in a row is passed over until its channel lists
+  again (decision D51 of the testing strategy, finding F-38).
 
 ### 5.4 Artwork cache and downloads
 

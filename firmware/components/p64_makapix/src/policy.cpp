@@ -37,6 +37,25 @@ int64_t retry_delay_us(uint32_t fail_streak, const std::string &error) {
   return std::min(wait, kRetryMaxUs);
 }
 
+int64_t retry_after_us(const std::string &header) {
+  size_t b = header.find_first_not_of(" \t");
+  size_t e = header.find_last_not_of(" \t");
+  if (b == std::string::npos) return kRetryAfterDefaultUs;
+  int64_t seconds = 0;
+  for (size_t i = b; i <= e; ++i) {
+    const char c = header[i];
+    if (c < '0' || c > '9') return kRetryAfterDefaultUs;  // an HTTP-date, or garbage
+    seconds = seconds * 10 + (c - '0');
+    if (seconds > kRetryMaxUs / kSecond) return kRetryMaxUs;
+  }
+  return std::clamp<int64_t>(seconds * kSecond, kSecond, kRetryMaxUs);
+}
+
+bool give_up_after_failure(uint8_t &failures_in_a_row) {
+  if (failures_in_a_row < 255) ++failures_in_a_row;
+  return failures_in_a_row >= kMaxFileFailures;
+}
+
 JobDisposition job_disposition(bool online, bool is_like, bool is_followed, bool someone_waits) {
   if (online || is_like) return JobDisposition::Run;
   if (is_followed && !someone_waits) return JobDisposition::Park;

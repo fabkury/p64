@@ -573,6 +573,23 @@ TEST_CASE("makapix_index") {
   fresh2.push_back(a2);
   CHECK_EQ(merge_index(prev, fresh2), 1u);
   CHECK_EQ(fresh2[0].flags, 0);
+
+  // F-38: a download given up is this boot's matter. It is never written to the card, and
+  // a new listing of the same file tries it again; the other flags stay.
+  MakapixEntries given_up = prev;
+  given_up[0].flags = kMakapixGaveUp;
+  given_up[1].flags = kMakapixMissing | kMakapixGaveUp;
+  const std::vector<uint8_t> saved = serialize_index(given_up);
+  CHECK(deserialize_index(saved.data(), saved.size(), back, e));
+  CHECK_EQ(back[0].flags, 0);
+  CHECK_EQ(back[1].flags, kMakapixMissing);
+  CHECK_EQ(given_up[0].flags, kMakapixGaveUp);  // the entries in memory are left alone
+  MakapixEntries relisted;
+  MakapixEntry b3 = b;
+  b3.flags = 0;
+  relisted.push_back(b3);
+  merge_index(given_up, relisted);
+  CHECK_EQ(relisted[0].flags, kMakapixMissing);
 }
 
 }  // namespace

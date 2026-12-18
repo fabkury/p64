@@ -1,10 +1,13 @@
 #include "api.hpp"
 
 #include <cstring>
+#include <mutex>
 
 #include "contract.hpp"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "policy.hpp"
 #include "p64/net/fetch.hpp"
 #include "p64/system/big_alloc.hpp"
 #include "p64/system/test_hooks.hpp"
@@ -19,6 +22,26 @@ constexpr size_t kMaxListingBytes = 160 * 1024;
 
 using contract::num;
 using contract::str;
+
+std::mutex g_throttle_mutex;
+policy::Throttle g_throttle;
+
+std::string throttled_error(const char *what) {
+  return std::string(what) + ": Makapix asks to wait " + std::to_string(throttle_remaining_us() / policy::kSecond + 1) +
+         " s (HTTP 429)";
+}
+
+// Every answer passes here: a 429 starts or lengthens the pause.
+void note_answer(const net::fetch::Result &r, const char *what) {
+  if (r.status != 429) return;
+  const int64_t wait = policy::retry_after_us(r.retry_after);
+  {
+    std::lock_guard<std::mutex> lock(g_throttle_mutex);
+    g_throttle.refused(esp_timer_get_time(), wait);
+  }
+  ESP_LOGW(TAG, "%s: HTTP 429; every Makapix request waits %lld s (Retry-After \"%s\")", what,
+           static_cast<long long>(wait / policy::kSecond), r.retry_after.c_str());
+}
 
 // Parses a JSON reply; false with the server's detail when the status is not 2xx.
 cJSON *parse_reply(const net::fetch::Result &r, const char *what, std::string &error) {
@@ -51,6 +74,11 @@ cJSON *parse_reply(const net::fetch::Result &r, const char *what, std::string &e
 bool request_json(const char *method, const std::string &url, const std::string &token, cJSON *body_json,
                   size_t max_bytes, net::fetch::Result &result, const char *what, std::string &error, cJSON **reply,
                   net::fetch::Session *session = nullptr) {
+  *reply = nullptr;
+  if (throttled()) {
+    error = throttled_error(what);
+    return false;
+  }
   net::fetch::Request req;
   req.url = url;
   req.method = method;
@@ -71,11 +99,22 @@ bool request_json(const char *method, const std::string &url, const std::string 
   } else {
     net::fetch::perform(req, result);
   }
+  note_answer(result, what);
   *reply = parse_reply(result, what, error);
   return *reply != nullptr;
 }
 
 }  // namespace
+
+bool throttled() {
+  std::lock_guard<std::mutex> lock(g_throttle_mutex);
+  return g_throttle.active(esp_timer_get_time());
+}
+
+int64_t throttle_remaining_us() {
+  std::lock_guard<std::mutex> lock(g_throttle_mutex);
+  return g_throttle.remaining_us(esp_timer_get_time());
+}
 
 std::string base_url() {
 #ifdef CONFIG_P64_TEST_HOOKS
@@ -113,12 +152,17 @@ bool provision(Provision &out, std::string &error) {
 }
 
 int credentials(const std::string &player_key, creds::Credentials &out, std::string &error) {
+  if (throttled()) {
+    error = throttled_error("credentials");
+    return -1;
+  }
   net::fetch::Request req;
   req.url = base_url() + "/player/" + player_key + "/credentials";
   req.max_bytes = 64 * 1024;
   req.headers.emplace_back("Accept", "application/json");
   net::fetch::Result r;
   net::fetch::perform(req, r);
+  note_answer(r, "credentials");
   if (r.status == 404) return 0;
   cJSON *reply = parse_reply(r, "credentials", error);
   if (!reply) return -1;
@@ -341,8 +385,12 @@ std::string download_url(const content::MakapixEntry &e) {
 bool entry_from_post(const cJSON *post, content::MakapixEntry &out) { return contract::entry_from_post(post, out); }
 
 bool download(const std::string &url, std::vector<uint8_t> &out, size_t max_bytes, bool &missing, std::string &error,
-              net::fetch::Session *session) {
+              net::fetch::Session *session, bool makapix) {
   missing = false;
+  if (makapix && throttled()) {
+    error = throttled_error("download");
+    return false;
+  }
   net::fetch::Request req;
   req.url = url;
   req.max_bytes = max_bytes;
@@ -353,6 +401,7 @@ bool download(const std::string &url, std::vector<uint8_t> &out, size_t max_byte
   } else {
     net::fetch::perform(req, r);
   }
+  if (makapix) note_answer(r, "download");
   if (r.status == 404 || r.status == 410) {
     missing = true;
     error = "not on the server (HTTP " + std::to_string(r.status) + ")";

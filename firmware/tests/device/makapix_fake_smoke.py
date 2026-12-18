@@ -21,6 +21,9 @@ limit and puts it back.
     python tests\device\makapix_fake_smoke.py [http://p64.local] [--port 8064] [--minutes-429 3]
         [--recovery-minutes 16]
 
+Since D51 (2026-12-18) phases 2 and 3 are checks, not only measurements: a file is asked
+for at most three times in a row, and under 429 the device waits out each Retry-After.
+
 Writes `reports/makapix_fake-<time>.json`. Exit 1 on a failure, 2 (SKIP) without the
 test build, the network or the time.
 """
@@ -158,6 +161,8 @@ def main():
               check(s_ok, "no restart while files arrive cut short")
               check(not played_bad, "no truncated file plays")
               check(all(n >= 1 for n in asks.values()), "every truncated file was asked for (%s)" % asks)
+              # F-38 (D51): the third failure in a row passes a file over until the next listing.
+              check(all(n <= 3 for n in asks.values()), "no truncated file is asked for more than 3 times")
               s = harness.status(base)
               check(s["playback"]["prepared"], "the show still has an artwork ready")
               # F-40: until 2026-12-18 the first failed download deadlocked the worker on its
@@ -184,6 +189,13 @@ def main():
               rates = {k: round(fake.rate(k, t), 2) for k in kinds if fake.count(k, t)}
               result["rate_per_minute_under_429"] = rates
               result["minutes_429"] = minutes_429
+              # F-38 (D51): every request waits out the Retry-After. In 3 minutes with 120 s
+              # that is the refusal that starts the pause and the one after each pause ends.
+              refused = fake.count(None, t, 429)
+              allowed = 1 + int(minutes_429 * 60 // fake.retry_after) + 1
+              result["requests_under_429"] = refused
+              check(refused <= allowed, "the device waits out Retry-After (%d requests in %g min, at most %d)" %
+                    (refused, minutes_429, allowed))
               print("     D50: requests per minute under 429 (Retry-After 120 s): %s" % rates)
 
               # 4. Back to normal: when does it list again by itself?

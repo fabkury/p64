@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstring>
 #include <ctime>
+#include <unordered_map>
 
 #include "cache.hpp"
 #include "esp_heap_caps.h"
@@ -47,6 +48,11 @@ net::fetch::Session g_vault;  // the file host connection, kept open across down
 int64_t g_vault_used_us = 0;
 constexpr int64_t kVaultIdleUs = 20 * kSecond;
 uint32_t g_unsaved_downloads = 0;
+// Failed downloads in a row per post (finding F-38): the third gives the entry up until
+// its channel lists again. Only the worker task touches it. Its nodes are small, so they
+// live in internal RAM: never more than kMaxTrackedFailures of them.
+std::unordered_map<int32_t, uint8_t> g_file_failures;
+constexpr size_t kMaxTrackedFailures = 64;
 int64_t g_next_renewal_check_us = 0;
 
 std::string sanitise_name(const std::string &raw) {
@@ -268,7 +274,7 @@ void finish_walk(Channel *ch, bool ok, const std::string &error) {
     } else {
       ch->walk_fresh = content::MakapixEntries();
       ++ch->fail_streak;
-      const int64_t wait = policy::retry_delay_us(ch->fail_streak, error);
+      const int64_t wait = std::max(policy::retry_delay_us(ch->fail_streak, error), api::throttle_remaining_us());
       ch->retry_at_us = esp_timer_get_time() + wait;
       ch->error = error;
       ESP_LOGW(TAG, "channel %s: refresh failed: %s (retry in %lld s)", ch->id.c_str(), error.c_str(),
@@ -383,7 +389,8 @@ void refresh_step(Channel *ch) {
 // walks, or the flags cleared for the next lap).
 bool next_download(Channel *&channel, content::MakapixEntry &entry, size_t &index) {
   std::lock_guard<std::mutex> lock(g_mutex);
-  const uint8_t base = content::kMakapixCached | content::kMakapixMissing | content::kMakapixRejected;
+  const uint8_t base =
+      content::kMakapixCached | content::kMakapixMissing | content::kMakapixRejected | content::kMakapixGaveUp;
   if (cache::has_card()) {
     channel = policy::next_download(g_channels, g_round_robin, index);
   } else {
@@ -474,10 +481,25 @@ bool download_step() {
       }
     }
     ESP_LOGW(TAG, "post %ld: %s", static_cast<long>(entry.post_id), error.c_str());
+    // A file that never arrives whole is not asked for again and again (F-38): the third
+    // failure in a row passes it over until the channel lists again. A 429 is the server's
+    // pause, not the file's fault, and does not count.
+    if (missing) g_file_failures.erase(entry.post_id);
+    if (!missing && !api::throttled() && g_file_failures.size() >= kMaxTrackedFailures &&
+        !g_file_failures.count(entry.post_id)) {
+      g_file_failures.clear();  // a bound, not a policy: the counts start over
+    }
+    if (!missing && !api::throttled() && policy::give_up_after_failure(g_file_failures[entry.post_id])) {
+      g_file_failures.erase(entry.post_id);
+      flag_entry(ch, index, entry, content::kMakapixGaveUp);
+      ESP_LOGW(TAG, "post %ld: %u failures in a row; passed over until %s lists again", static_cast<long>(entry.post_id),
+               static_cast<unsigned>(policy::kMaxFileFailures), ch->id.c_str());
+    }
     set_activity("");
     if (!missing) vTaskDelay(pdMS_TO_TICKS(5000));
     return true;
   }
+  g_file_failures.erase(entry.post_id);
   const decode::Format format = decode::sniff(bytes.data(), bytes.size());
   if (format == decode::Format::Unknown) {
     flag_entry(ch, index, entry, content::kMakapixRejected);
@@ -563,7 +585,7 @@ void run_play_url(Job *job) {
   std::vector<uint8_t> bytes;
   bool missing = false;
   std::string error;
-  if (!api::download(job->text, bytes, playback::kMaxFileBytes, missing, error)) {
+  if (!api::download(job->text, bytes, playback::kMaxFileBytes, missing, error, nullptr, false)) {
     set_activity("");
     finish(job, false, error);
     return;
@@ -803,6 +825,13 @@ void task(void *) {
     }
     if (!up) continue;
     settle_ages();
+    // HTTP 429 (F-38, D51): no listing, download, poll or renewal until the server's
+    // Retry-After has passed; jobs above still run and fail at once with the reason, and
+    // a parked Followed stays parked.
+    if (api::throttled()) {
+      vTaskDelay(pdMS_TO_TICKS(500));
+      continue;
+    }
     if (g_parked_followed) {
       Job *parked = g_parked_followed;
       g_parked_followed = nullptr;

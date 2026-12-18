@@ -101,12 +101,33 @@ PageOutcome after_page(size_t walked, size_t cap, bool more, bool listed_none, b
 // 15 min; "needs pairing" waits the cap at once.
 int64_t retry_delay_us(uint32_t fail_streak, const std::string &error);
 
+// HTTP 429 (finding F-38, decision D51): the server's Retry-After, in delta-seconds, as a
+// wait; an absent or unreadable value (the HTTP-date form included) waits kRetryAfterDefaultUs.
+// Between 1 s and kRetryMaxUs.
+constexpr int64_t kRetryAfterDefaultUs = 60 * kSecond;
+int64_t retry_after_us(const std::string &header);
+
+// The worker's one pause for the whole server: every Makapix request waits it out, and
+// a refusal during it never lengthens it beyond the latest Retry-After.
+struct Throttle {
+  int64_t until_us = 0;
+  bool active(int64_t now_us) const { return now_us < until_us; }
+  int64_t remaining_us(int64_t now_us) const { return active(now_us) ? until_us - now_us : 0; }
+  void refused(int64_t now_us, int64_t wait_us) { until_us = std::max(until_us, now_us + wait_us); }
+};
+
+// A download that keeps failing (finding F-38): true when this failure, counted in
+// `failures_in_a_row`, is the one that gives the entry up until the next listing.
+constexpr uint8_t kMaxFileFailures = 3;
+bool give_up_after_failure(uint8_t &failures_in_a_row);
+
 // The next entry to download, round-robin across the active, loaded channels, each
 // channel from its own cursor; skips cached, missing and rejected entries. Advances the
 // cursor and the round-robin position. Fields: active, loaded, entries, download_cursor.
 template <typename Channel>
 Channel *next_download(const std::vector<std::unique_ptr<Channel>> &channels, size_t &round_robin, size_t &index,
-                       uint8_t skip = content::kMakapixCached | content::kMakapixMissing | content::kMakapixRejected) {
+                       uint8_t skip = content::kMakapixCached | content::kMakapixMissing | content::kMakapixRejected |
+                                      content::kMakapixGaveUp) {
   const size_t n = channels.size();
   for (size_t k = 0; k < n; ++k) {
     Channel &ch = *channels[(round_robin + k) % n];

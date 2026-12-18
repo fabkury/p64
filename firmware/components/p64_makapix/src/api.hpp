@@ -21,6 +21,12 @@ namespace p64::makapix::api {
 
 std::string base_url();  // https://<host>/api
 
+// HTTP 429 (finding F-38, decision D51): after the server answers 429, every request
+// here fails at once, without the network, until its Retry-After has passed (60 s when it
+// gave none, 15 min at most). The worker asks before network work and skips it meanwhile.
+bool throttled();
+int64_t throttle_remaining_us();
+
 struct Provision {
   std::string player_key, code, expires_at, mqtt_host, https_base;
   uint16_t mqtt_port = 0;
@@ -52,8 +58,9 @@ bool rotate_token(const std::string &player_key, std::string &token, std::string
 
 std::string download_url(const content::MakapixEntry &e);
 // Downloads a file (any URL) with an exact Content-Length check; 404 sets `missing`.
+// `makapix` false: a URL of any host (play-this by URL), outside the 429 pause.
 bool download(const std::string &url, std::vector<uint8_t> &out, size_t max_bytes, bool &missing, std::string &error,
-              net::fetch::Session *session = nullptr);
+              net::fetch::Session *session = nullptr, bool makapix = true);
 
 // Fills an entry from a post object of the feed or the RPC (false for non-artworks).
 bool entry_from_post(const cJSON *post, content::MakapixEntry &out);

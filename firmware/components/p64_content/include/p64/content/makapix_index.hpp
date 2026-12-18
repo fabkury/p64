@@ -24,6 +24,10 @@ enum MakapixFlags : uint8_t {
   // memory window in this lap of the listing. The window renews itself with entries not
   // seen yet; when a channel has none left the lap ends and the flags are cleared.
   kMakapixSeen = 8,
+  // The download failed kMaxFileFailures times in a row (a file the server never sends
+  // whole, finding F-38): passed over until the channel lists again. Never written to a
+  // card (serialize_index clears it) and cleared by merge_index.
+  kMakapixGaveUp = 16,
 };
 
 struct MakapixEntry {

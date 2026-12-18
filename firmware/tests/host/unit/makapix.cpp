@@ -490,3 +490,49 @@ TEST_CASE("makapix policy: cardless laps of a listing (ADR 0018)") {
 }
 
 }  // namespace
+
+TEST_CASE("makapix policy: HTTP 429 and Retry-After (F-38, D51)") {
+  using policy::kSecond;
+  CHECK_EQ(policy::retry_after_us("120"), 120 * kSecond);
+  CHECK_EQ(policy::retry_after_us("  7 "), 7 * kSecond);
+  CHECK_EQ(policy::retry_after_us(""), policy::kRetryAfterDefaultUs);
+  CHECK_EQ(policy::retry_after_us("Wed, 21 Oct 2026 07:28:00 GMT"), policy::kRetryAfterDefaultUs);
+  CHECK_EQ(policy::retry_after_us("-5"), policy::kRetryAfterDefaultUs);
+  CHECK_EQ(policy::retry_after_us("0"), kSecond);                         // at least a second
+  CHECK_EQ(policy::retry_after_us("86400"), policy::kRetryMaxUs);         // at most 15 minutes
+  CHECK_EQ(policy::retry_after_us("99999999999999999999"), policy::kRetryMaxUs);  // no overflow
+
+  policy::Throttle t;
+  CHECK(!t.active(0));
+  t.refused(1000, 120 * kSecond);
+  CHECK(t.active(1000 + 119 * kSecond));
+  CHECK_EQ(t.remaining_us(1000 + 100 * kSecond), 20 * kSecond);
+  t.refused(1000 + 10 * kSecond, 5 * kSecond);  // a shorter one later never shortens it
+  CHECK(t.active(1000 + 119 * kSecond));
+  t.refused(1000 + 100 * kSecond, 60 * kSecond);  // a longer one lengthens it
+  CHECK(t.active(1000 + 159 * kSecond));
+  CHECK(!t.active(1000 + 160 * kSecond));
+  CHECK_EQ(t.remaining_us(1000 + 200 * kSecond), 0);
+}
+
+TEST_CASE("makapix policy: a file that keeps failing is passed over until the next listing (F-38)") {
+  using namespace p64::content;
+  uint8_t n = 0;
+  CHECK(!policy::give_up_after_failure(n));
+  CHECK(!policy::give_up_after_failure(n));
+  CHECK(policy::give_up_after_failure(n));  // the third in a row
+  uint8_t many = 254;
+  CHECK(policy::give_up_after_failure(many));
+  CHECK(policy::give_up_after_failure(many));  // saturates, no wrap to 0
+  CHECK_EQ(many, 255);
+
+  std::vector<std::unique_ptr<FakeChannel>> chs;
+  chs.push_back(std::make_unique<FakeChannel>());
+  chs[0]->entries.push_back(entry(1, kMakapixGaveUp));
+  chs[0]->entries.push_back(entry(2));
+  size_t rr = 0, index = 0;
+  CHECK(policy::next_download(chs, rr, index) == chs[0].get());
+  CHECK_EQ(index, 1u);  // the given-up entry is passed over by default
+  chs[0]->entries[1].flags |= kMakapixCached;
+  CHECK(policy::next_download(chs, rr, index) == nullptr);
+}

@@ -1,6 +1,7 @@
 #include "p64/content/makapix_index.hpp"
 
 #include <cstdio>
+#include <cstddef>
 #include <cstring>
 #include <ctime>
 #include <unordered_map>
@@ -141,6 +142,9 @@ std::vector<uint8_t> serialize_index(const MakapixEntries &entries) {
   h.version = kVersion;
   h.count = static_cast<uint32_t>(entries.size());
   if (!entries.empty()) std::memcpy(out.data() + sizeof(Header), entries.data(), entries.size() * sizeof(MakapixEntry));
+  for (size_t i = 0; i < entries.size(); ++i) {  // a given-up download is this boot's matter only
+    out[sizeof(Header) + i * sizeof(MakapixEntry) + offsetof(MakapixEntry, flags)] &= static_cast<uint8_t>(~kMakapixGaveUp);
+  }
   h.crc = crc32_of(out.data() + sizeof(Header), entries.size() * sizeof(MakapixEntry));
   std::memcpy(out.data(), &h, sizeof(Header));
   return out;
@@ -188,7 +192,7 @@ size_t merge_index(const MakapixEntries &previous, MakapixEntries &fresh) {
     const bool same_file = old.modified_at == e.modified_at && std::memcmp(old.storage_key, e.storage_key, 16) == 0 &&
                            old.format == e.format;
     if (same_file) {
-      e.flags = old.flags;
+      e.flags = old.flags & static_cast<uint8_t>(~kMakapixGaveUp);  // a new listing tries again (F-38)
       if (!e.sqid[0]) std::memcpy(e.sqid, old.sqid, sizeof(e.sqid));
       if (!e.shard[0]) std::memcpy(e.shard, old.shard, sizeof(e.shard));
       if (!e.width) e.width = old.width;

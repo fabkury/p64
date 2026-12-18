@@ -4,6 +4,7 @@
 
 #include <condition_variable>
 #include <cstring>
+#include <strings.h>
 #include <mutex>
 
 #include "esp_app_desc.h"
@@ -59,6 +60,16 @@ std::string scheme_and_host(const std::string &url) {
   return p == std::string::npos ? url : url.substr(0, p);
 }
 
+// Response headers reach the client only through its event handler: the one the callers
+// need (Retry-After, F-38) goes into the Result that run() names as the user data.
+esp_err_t on_event(esp_http_client_event_t *evt) {
+  if (evt->event_id == HTTP_EVENT_ON_HEADER && evt->user_data && evt->header_key && evt->header_value &&
+      strcasecmp(evt->header_key, "Retry-After") == 0) {
+    static_cast<Result *>(evt->user_data)->retry_after = evt->header_value;
+  }
+  return ESP_OK;
+}
+
 esp_http_client_handle_t make_client(const Request &request, bool keep_alive) {
   esp_http_client_config_t cfg = {};
   cfg.url = request.url.c_str();
@@ -69,6 +80,7 @@ esp_http_client_handle_t make_client(const Request &request, bool keep_alive) {
   cfg.buffer_size_tx = 1536;
   cfg.disable_auto_redirect = true;  // followed by hand below (perform() would buffer)
   cfg.keep_alive_enable = keep_alive;
+  cfg.event_handler = on_event;
   return esp_http_client_init(&cfg);
 }
 
@@ -76,6 +88,7 @@ esp_http_client_handle_t make_client(const Request &request, bool keep_alive) {
 // so the next request starts clean; kept ones keep the socket for the next call.
 bool run(esp_http_client_handle_t client, const Request &request, Result &out, bool keep) {
   out = Result{};
+  esp_http_client_set_user_data(client, &out);  // on_event writes the Retry-After here
   const int64_t t0 = esp_timer_get_time();
   const bool post = std::strcmp(request.method, "POST") == 0;
   esp_http_client_set_url(client, request.url.c_str());

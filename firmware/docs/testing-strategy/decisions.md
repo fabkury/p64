@@ -98,6 +98,7 @@ which with D31 belong to the pages): see [findings.md](findings.md) for what eac
 | D48 | S-07 and S-08 (2026-11-25) | **The sentences change, not the code.** The panel stress test is the device tests' job, not a feature of the product; the live preview is one frame a second, by request. |
 | D49 | The fake Makapix server's seam (2026-11-25) | **A hook in the test build**: `POST /api/v1/test` sets the API's address and the file host's (plain HTTP to the test PC), kept until cleared; one test image serves the real site and the fake. The MQTT broker needs no seam: its host, port and CA come from the pairing, which the fake hands out. |
 | D50 | HTTP 429 from Makapix (2026-11-25) | **Measure, then ask.** The device has no handling of 429 or Retry-After today. The tests against the fake record what it does; a proposal follows before any behaviour changes. |
+| D51 | F-38, after the measurement of D50 (2026-12-18) | **Honour Retry-After and cap the retries.** After a 429 every Makapix request waits the server's Retry-After (60 s when it gives none, 15 minutes at most), the pairing poll and the renewal included; a user's like or play-this fails at once with the reason meanwhile. A file whose download fails three times in a row is passed over until its channel lists again; the 5 s pause after other failures stays. |
 
 ## What these decisions change in the chapters
 

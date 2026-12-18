@@ -35,6 +35,7 @@ struct Result {
   std::vector<uint8_t> body;   // the response body (large ones land in PSRAM)
   int64_t content_length = -1;
   uint32_t took_ms = 0;
+  std::string retry_after;     // the response's Retry-After header, "" when absent (F-38)
 };
 
 // Performs one request on a fresh connection; true when an HTTP status came back.

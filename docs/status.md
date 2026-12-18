@@ -79,19 +79,16 @@ releases before it have all four, so a device on an older release should be upda
   the panel stayed on one artwork (F-40). Every release since the first has it; it was
   never seen in use because the real file host has not failed a download, and it was
   found with a fake Makapix server on 2026-12-18.
+- When Makapix Club asked the device to slow down (HTTP 429), it ignored the request and
+  kept asking every few seconds, and a file the server never sent whole was asked for
+  again for ever (F-38). The device now waits as long as the server says, and gives such
+  a file up until its channel is listed again.
 
 ## Engineering notes
 
 Observations from the bench that are worth a change some day. None of them affects a
 device in normal use:
 
-- Makapix views refused with HTTP 429 are retried at the next swap, one TLS session each
-  when MQTT is down; honouring the server's Retry-After and pausing the views would be
-  cheaper. Seen only once, in the 2026-10-17 soak, after the server had locked the device
-  out and before it was re-paired (Makapix task 31 % of core 0 during that state).
-- While pairing, the device polls the server for its credentials often enough to draw
-  "HTTP 429 Too many credential requests" (25 s of them on 2026-10-17); the polls could be
-  spaced to what the server allows. Pairing succeeded anyway.
 - `soak.py` could print the Makapix state (MQTT, last error, views sent) with its
   verdict, so a server-side refusal is readable from the report.
 - The newer clock faces (the Retro Diffusion faces and the painted dials, 2026-10-03)
