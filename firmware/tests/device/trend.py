@@ -141,6 +141,9 @@ def report(base):
     print(f"run: {last['version']}, uptime {first['uptime_s'] / 3600:.1f} h to "
           f"{last['uptime_s'] / 3600:.1f} h, {len(run)} readings")
     xs = [r["uptime_s"] for r in run]
+    span_h = (xs[-1] - xs[0]) / 3600
+    if span_h < 6:
+        print(f"span {span_h:.1f} h: under 6 h the slopes are noise (a page load moves the heap by kilobytes)")
     floors = {"internal_free": b.get("internal_free_min"),
               "internal_largest": b.get("internal_largest_block_min")}
     print(f"{'value':<18}{'first':>10}{'last':>10}{'lowest':>10}{'per day':>10}  floor")
