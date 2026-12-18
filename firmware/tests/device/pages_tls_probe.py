@@ -8,7 +8,7 @@ sessions while they are open: an update check (GitHub), a play-this of a Makapix
 (an API lookup and a file download), a like when the device is paired. It samples the
 internal heap throughout and reports the lows and what failed.
 
-    python tests\device\pages_tls_probe.py http://<ip> [--pages 4] [--rounds 5] [--reload]
+    python tests\device\pages_tls_probe.py http://<ip> [--pages 4] [--rounds 5] [--reload] [--post SQID]
 
 `--reload` loads one of the open pages again every 3 s while the TLS work runs: a page
 load is six connections at once, the costliest thing a browser does to the device.
@@ -95,9 +95,11 @@ def main():
     rounds = int(sys.argv[sys.argv.index("--rounds") + 1]) if "--rounds" in sys.argv else 5
     reload = "--reload" in sys.argv
     d = harness.status(base)
-    # A post to play: the sqid of something the device has shown.
+    # A post to play: `--post SQID`, else the sqid of something the device has shown. A
+    # paired device's listings carry no sqid, so its history may have none (2026-12-18).
+    post = sys.argv[sys.argv.index("--post") + 1] if "--post" in sys.argv else None
     st, h = request(base, "GET", "/api/v1/history")
-    post = next((i.get("sqid") for i in reversed(h["data"]["items"]) if i.get("sqid")), None)
+    post = post or next((i.get("sqid") for i in reversed(h["data"]["items"]) if i.get("sqid")), None)
     if not post:
         cur = d["playback"].get("artwork") or {}
         post = cur.get("sqid")
