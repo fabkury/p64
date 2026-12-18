@@ -2,6 +2,7 @@
 #include "common.hpp"
 #include "p64/storage/fail_latch.hpp"
 #include "p64/system/big_alloc.hpp"
+#include "p64/system/boot_history.hpp"
 #include "p64/system/text.hpp"
 
 namespace {
@@ -11,6 +12,23 @@ using p64::gfx::Rgb;
 
 
 // --- night schedule (spec 3.2) -----------------------------------------------------
+
+TEST_CASE("boot history: newest first, eight kept, no separator inside an entry (F-41)") {
+  namespace bh = p64::system::boot_history;
+  std::string h;
+  CHECK(bh::entries(h).empty());
+  for (int i = 1; i <= 10; ++i) h = bh::push(h, "software #" + std::to_string(i) + " raw 3 rom 12/12");
+  const std::vector<std::string> e = bh::entries(h);
+  CHECK_EQ(e.size(), bh::kKeep);
+  CHECK_EQ(e.front(), "software #10 raw 3 rom 12/12");
+  CHECK_EQ(e.back(), "software #3 raw 3 rom 12/12");
+  h = bh::push(h, "odd;entry");
+  CHECK_EQ(bh::entries(h).front(), "odd,entry");
+  CHECK_EQ(bh::entries(h).size(), bh::kKeep);
+  CHECK_EQ(bh::push("", std::string(100, 'x')).size(), bh::kMaxEntry);
+  CHECK_EQ(bh::entries(";;a;;b;").size(), 2u);  // empty pieces of a damaged value are skipped
+  CHECK_EQ(bh::entries(bh::push(";;a;;b;", "c")), (std::vector<std::string>{"c", "a", "b"}));
+}
 
 TEST_CASE("night") {
   using namespace p64::system;

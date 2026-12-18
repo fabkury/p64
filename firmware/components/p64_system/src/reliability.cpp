@@ -10,7 +10,9 @@
 #include "esp_core_dump.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_rom_sys.h"
 #include "esp_system.h"
+#include "p64/system/boot_history.hpp"
 #include "p64/system/state_store.hpp"
 #include "p64/system/text.hpp"
 
@@ -29,6 +31,8 @@ bool g_crash = false;
 std::string g_crash_task, g_crash_backtrace;
 uint32_t g_crash_pc = 0, g_crash_cause = 0;
 bool g_pending_verify = false;
+std::string g_boots;  // the last boots, newest first (boot_history.hpp, finding F-41)
+constexpr const char *kBootsKey = "rb_boots";
 
 const char *classify(esp_reset_reason_t r) {
   switch (r) {
@@ -106,15 +110,26 @@ void read_crash() {
 
 void init() {
   std::lock_guard<std::mutex> lock(g_mutex);
-  g_reason = classify(esp_reset_reason());
+  const esp_reset_reason_t raw = esp_reset_reason();
+  g_reason = classify(raw);
   for (int i = 0; i < kCauseCount; ++i) g_counters[i] = counter_from_nvs(kCauses[i]);
   const uint32_t n = ++g_counters[cause_index(g_reason)];
   state::set(key_for(g_reason).c_str(), std::to_string(n));
+  // This boot, as counted and as the chip saw it: the reason's number in esp_reset_reason_t,
+  // the hardware reset cause of each core, and the counter's new value (F-41).
+  char entry[boot_history::kMaxEntry];
+  std::snprintf(entry, sizeof(entry), "%s #%" PRIu32 " raw %d rom %d/%d", g_reason, n, static_cast<int>(raw),
+                static_cast<int>(esp_rom_get_reset_reason(0)), static_cast<int>(esp_rom_get_reset_reason(1)));
+  std::string previous;
+  state::get(kBootsKey, previous);
+  g_boots = boot_history::push(previous, entry);
+  state::set(kBootsKey, g_boots);
   read_other_partition();
   const esp_partition_t *running = esp_ota_get_running_partition();
   esp_ota_img_states_t st;
   g_pending_verify = running && esp_ota_get_state_partition(running, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY;
-  ESP_LOGI(TAG, "reset reason: %s (%" PRIu32 " so far)%s", g_reason, n, g_pending_verify ? "; image awaits confirmation" : "");
+  ESP_LOGI(TAG, "reset reason: %s (%" PRIu32 " so far; %s)%s", g_reason, n, entry,
+           g_pending_verify ? "; image awaits confirmation" : "");
   read_crash();
 }
 
@@ -131,6 +146,8 @@ cJSON *json() {
   cJSON_AddStringToObject(d, "reset_reason", g_reason);
   cJSON *c = cJSON_AddObjectToObject(d, "counters");
   for (int i = 0; i < kCauseCount; ++i) cJSON_AddNumberToObject(c, kCauses[i], g_counters[i]);
+  cJSON *boots = cJSON_AddArrayToObject(d, "boots");  // newest first (F-41)
+  for (const std::string &b : boot_history::entries(g_boots)) cJSON_AddItemToArray(boots, cJSON_CreateString(b.c_str()));
   cJSON *crash = cJSON_AddObjectToObject(d, "crash");
   cJSON_AddBoolToObject(crash, "present", g_crash);
   if (g_crash) {

@@ -313,9 +313,12 @@ there is no way to set the time by hand),
 `panel.night_active` and `panel.brightness` (the effective brightness: the user's value,
 or the night schedule's target inside its window, capped by the ceiling; 0 = panel off),
 and `reliability {reset_reason, counters {power, software, panic, watchdog, brownout,
-usb, deep_sleep, other}, crash {present, task, pc, cause, backtrace}, image {partition,
+usb, deep_sleep, other}, boots [...], crash {present, task, pc, cause, backtrace}, image {partition,
 pending_verify, other_partition, other_version, other_date}}`. The counters persist in
-NVS and reset when a new image is confirmed (30 s after boot). Settings group
+NVS and reset when a new image is confirmed (30 s after boot). `boots` (since
+2026-12-18, finding F-41): the last eight boots, newest first, kept in NVS across the
+counters' reset, each a line such as `software #12 raw 3 rom 12/12` (the cause counted,
+its counter's value then, `esp_reset_reason()`'s number, both cores' ROM reset causes). Settings group
 `display.night` (enabled, start_minutes, end_minutes, brightness 0..255 with 0 = off).
 
 Inputs (spec 9): the status document carries `inputs {imu_present, auto_rotation_resolved,

@@ -165,7 +165,9 @@ def oracle(before, reboot_expected=False, settings_may_change=False, log_allow=(
     for cause in ("panic", "watchdog", "brownout"):
         expected = panics_expected if cause == "panic" else 0
         if r1.get(cause, 0) != r0.get(cause, 0) + expected:
-            problems.append("the %s counter moved (%d -> %d)" % (cause, r0.get(cause, 0), r1.get(cause, 0)))
+            boots = now["reliability"].get("boots")  # since 0.9.0+: the last boots, newest first (F-41)
+            problems.append("the %s counter moved (%d -> %d)%s" % (cause, r0.get(cause, 0), r1.get(cause, 0),
+                                                                    "; last boots: " + " | ".join(boots[:4]) if boots else ""))
 
     # 3. Did the panel keep its lock?
     p0, p1 = before.status["panel"], now["panel"]
