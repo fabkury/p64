@@ -74,6 +74,11 @@ releases before it have all four, so a device on an older release should be upda
   dead until the device was unplugged (F-37). The firmware now frees the bus by itself.
 - A channel index that failed to read was deleted; it is now left alone and replaced at
   the next listing (F-15).
+- The first artwork download that failed (a missing or cut-short file, a server error, a
+  timeout) froze the device until it was unplugged: the web pages stopped answering and
+  the panel stayed on one artwork (F-40). Every release since the first has it; it was
+  never seen in use because the real file host has not failed a download, and it was
+  found with a fake Makapix server on 2026-12-18.
 
 ## Engineering notes
 

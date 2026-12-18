@@ -456,16 +456,22 @@ bool download_step() {
   const std::string url = api::download_url(entry);
   g_vault_used_us = esp_timer_get_time();
   if (!api::download(url, bytes, playback::kMaxFileBytes, missing, error, &g_vault)) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    ++g_status.download_failures;
-    if (missing) {
-      if (index < ch->entries.size() && ch->entries[index].post_id == entry.post_id) {
-        ch->entries[index].flags |= content::kMakapixMissing;
-        ch->dirty = true;
+    // The bookkeeping under the lock, and nothing else: set_activity() takes the same
+    // lock, and the pause below must not hold it (finding F-40: from M6 to 0.3.1 both
+    // were inside it, and the first failed download deadlocked the worker on itself,
+    // then the view timer, the show and the web server behind it).
+    {
+      std::lock_guard<std::mutex> lock(g_mutex);
+      ++g_status.download_failures;
+      if (missing) {
+        if (index < ch->entries.size() && ch->entries[index].post_id == entry.post_id) {
+          ch->entries[index].flags |= content::kMakapixMissing;
+          ch->dirty = true;
+        }
+      } else {
+        // A transport failure: leave the entry for the next round, but slow down.
+        ch->error = error;
       }
-    } else {
-      // A transport failure: leave the entry for the next round, but slow down.
-      ch->error = error;
     }
     ESP_LOGW(TAG, "post %ld: %s", static_cast<long>(entry.post_id), error.c_str());
     set_activity("");
