@@ -6,6 +6,10 @@ int64_t next_refresh_after_load(uint32_t age_s, uint32_t interval_s, int64_t now
   return age_s >= interval_s ? 0 : now_us + static_cast<int64_t>(interval_s - age_s) * kSecond;
 }
 
+int64_t settled_refresh(int64_t current_us, uint32_t age_s, uint32_t interval_s, int64_t now_us) {
+  return current_us == 0 ? 0 : next_refresh_after_load(age_s, interval_s, now_us);
+}
+
 StepStart begin_step(bool refreshing, int64_t walk_last_us, int64_t now_us) {
   StepStart s{};
   s.stale = refreshing && now_us - walk_last_us > kWalkIdleUs;

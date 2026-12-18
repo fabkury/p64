@@ -59,6 +59,11 @@ Channel *next_channel_needing_service(const std::vector<std::unique_ptr<Channel>
 // After an index loads from the card: when its first refresh is due (0 = at once).
 int64_t next_refresh_after_load(uint32_t age_s, uint32_t interval_s, int64_t now_us);
 
+// When the time becomes trusted, an index loaded without it gets its refresh from its
+// age, unless a refresh was asked for meanwhile (0: a size limit changed before the time
+// came, F-43), which stays due at once.
+int64_t settled_refresh(int64_t current_us, uint32_t age_s, uint32_t interval_s, int64_t now_us);
+
 // A refresh that is never due: an index loaded before the time was trusted has an
 // unknown age (ADR 0011); its refresh is settled once the device is online, which
 // implies the time (2026-09-26).

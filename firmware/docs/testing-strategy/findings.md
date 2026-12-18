@@ -290,8 +290,42 @@ F-28, F-29 and the divergences of section D) were decided the same day:
   wrote the key. The rerun of the lane an hour later, on the same image, did not move it.
 - **Not known**: which boot it was. The first lane ran right after a device that had been
   wedged by F-40, halted over JTAG and reflashed; the rerun ran on a clean boot.
-- **Next**: watch it in the next hooks lanes; if it moves again, log `esp_reset_reason()`'s
-  raw value with the RTC's reset cause at boot, so the counter can be matched to a boot.
+- **Next**: since 2026-12-18 every boot is recorded (`reliability.boots` in the status,
+  newest first, eight kept in NVS: the cause counted with its counter's value, the raw
+  `esp_reset_reason()` and both cores' ROM reset causes; `p64/system/boot_history.hpp`),
+  and the suite's oracle prints the last four when a reset counter moves. If it moves
+  again, the record says which boot it was. It did not move in the lanes of that day.
+
+### F-42 Without a card, a file the memory window refuses is downloaded again and again (major; fixed 2026-12-18)
+
+- **Seen** (2026-12-18, `memory_worst_smoke.py`, NC-D3, p64b on `0.9.0+private+test`): with
+  the card ejected and the fake serving eight artworks of 5 MB, the device downloaded 46
+  of them in 4 minutes (230 MB) and kept 3: every other ended "it does not fit the memory
+  window" (a 5 MB file cannot sit beside a 5 MB artwork that plays, in a window of 6 MB).
+  With a download buffer always in flight, all five 5 MB uploads were refused (`507
+  NO_MEMORY`).
+- **Cause**: a refused file was flagged "seen", which the end of every lap clears, and as
+  nothing was stored the window never left its first fill, during which every download is
+  granted: the lap ended at once and began again.
+- **Fixed**: the refused entry is also flagged `kMakapixGaveUp` (D51's rule): passed over
+  until its channel lists again. After the fix: 16 downloads in 4 minutes, at most 2 per
+  file (one per listing), no restart, PSRAM never under 5.6 MB free.
+- **Left as it is**: a cardless upload that the window cannot hold beside the playing
+  artwork answers `422 REJECTED` ("the file does not fit in the device's memory"), while
+  the buffer guard of F-21 answers `507 NO_MEMORY`: two answers for one cause. The
+  private providers share the window; whether their walks repeat refused files was not
+  checked.
+
+### F-43 A size limit changed before the time is trusted waits for the next refresh (minor; fixed 2026-12-18)
+
+- **Seen** the same day: a change of the minimum size 9.5 s after a boot logged "every
+  channel refreshes", and no channel listed for the next minutes.
+- **Cause**: the change set every channel's refresh due at once; when NTP answered, the
+  ages of the indexes read before it were settled (`settle_ages`), which set the next
+  refresh from the index's age (4 hours away) over the pending one.
+- **Fixed**: `policy::settled_refresh` keeps a refresh that is already due; host test.
+  The show never plays an entry outside the limits meanwhile, so the cost was an index
+  out of date for up to the refresh interval.
 
 ### What the probes did not break
 

@@ -536,3 +536,12 @@ TEST_CASE("makapix policy: a file that keeps failing is passed over until the ne
   chs[0]->entries[1].flags |= kMakapixCached;
   CHECK(policy::next_download(chs, rr, index) == nullptr);
 }
+
+TEST_CASE("makapix policy: a refresh asked for before the time came stays due (F-43)") {
+  using policy::kSecond;
+  // Loaded before the time: never due until the ages are settled.
+  CHECK_EQ(policy::settled_refresh(policy::kNeverUs, 60, 4 * 3600, 1000), 1000 + (4 * 3600 - 60) * kSecond);
+  CHECK_EQ(policy::settled_refresh(policy::kNeverUs, 5 * 3600, 4 * 3600, 1000), 0);  // old: at once
+  // A size limit changed meanwhile asked for a refresh (0): it stays at once.
+  CHECK_EQ(policy::settled_refresh(0, 60, 4 * 3600, 1000), 0);
+}

@@ -240,7 +240,7 @@ void settle_ages() {
     if (!ch->age_unknown) continue;
     ch->age_unknown = false;
     const uint32_t age = now > ch->last_refresh ? now - ch->last_refresh : 0;
-    ch->next_refresh_us = policy::next_refresh_after_load(age, interval, esp_timer_get_time());
+    ch->next_refresh_us = policy::settled_refresh(ch->next_refresh_us, age, interval, esp_timer_get_time());
   }
 }
 
@@ -511,8 +511,12 @@ bool download_step() {
   if (!cache::store_artwork(entry, bytes, error)) {
     ESP_LOGW(TAG, "post %ld: cannot store: %s", static_cast<long>(entry.post_id), error.c_str());
     set_activity("");
-    if (cardless) {  // the window refused it: not again this lap, and no pause
-      flag_entry(ch, index, entry, content::kMakapixSeen);
+    if (cardless) {
+      // The window refused it: not again until the channel lists again (F-42). "Seen"
+      // alone was cleared at the end of every lap, and since a refused file never fills
+      // the window, the first-fill rule granted every download: a 5 MB file that cannot
+      // fit beside the playing one was fetched again and again, 46 times in 4 minutes.
+      flag_entry(ch, index, entry, content::kMakapixSeen | content::kMakapixGaveUp);
       return true;
     }
     set_error(error);

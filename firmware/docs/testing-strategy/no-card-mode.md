@@ -252,7 +252,7 @@ Three ways to be without a card, in order of use:
 |---|---|---|
 | NC-D1 | Boot cardless on Promoted, unpaired and paired | first artwork within the Q7 budget; the panel sequence is the defined one; no walk beyond what the window needs |
 | NC-D2 | 30 minutes of steady state at a 5 s interval | downloads per swap at most 1; no load failure; cache figures within capacity; distinct artworks per hour above a floor; heap and PSRAM floors hold |
-| NC-D3 | Worst-case memory: a fake Makapix server serves 5 MB files back to back, with 5 MB play-this requests and a 5 MB upload on top | no reboot; PSRAM never below its floor; refused files are refused with a reason |
+| NC-D3 | Worst-case memory: a fake Makapix server serves 5 MB files back to back, with 5 MB play-this requests and a 5 MB upload on top | no reboot; PSRAM never below its floor; refused files are refused with a reason. **Built 2026-12-18**: `tests/device/memory_worst_smoke.py` (hooks lane); it found F-42 and F-43 |
 | NC-D4 | Every API route, cardless | the table of expected answers (one code for "needs a card"); no 500 |
 | NC-D5 | Playsets cardless: create, edit, rename, delete, activate, reboot, the caps | they persist and play; the cap is refused with its own message |
 | NC-D6 | Uploads cardless (per Q2) | the defined behaviour; nothing kept that was said to be transient, nothing lost that was said to be kept |

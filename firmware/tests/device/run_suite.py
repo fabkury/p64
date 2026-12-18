@@ -66,6 +66,7 @@ TESTS = {
     "hooks_smoke": ([], {"hooks": True}, ("hooks",), 900, {"reboot": True, "panics": 1}),
     "memory_smoke": ([], {"hooks": True}, ("hooks",), 600, {}),
     "makapix_fake_smoke": ([], {"hooks": True, "ntp": True}, ("hooks",), 1800, {}),
+    "memory_worst_smoke": ([], {"hooks": True, "card": "required", "ntp": True}, ("hooks",), 1500, {"reboot": True}),
     "cardless_smoke": ([], {"hooks": True, "card": "required", "internet": True, "ntp": True}, ("hooks",), 900, {"reboot": True}),
     "soak": (["--minutes", "{minutes}"], {"internet": True, "ntp": True}, ("soak",), None, {}),
 }

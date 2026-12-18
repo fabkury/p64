@@ -64,6 +64,22 @@ def gif_bytes(i, side=64):
     return out.getvalue()
 
 
+def padded_gif(i, size):
+    """A valid GIF of `size` bytes: the picture of gif_bytes(i) with comment extension
+    blocks before its trailer, which every decoder skips. For the memory worst case
+    (NC-D3): the file costs its full size in every buffer it passes through."""
+    base = gif_bytes(i)
+    assert base[-1:] == b"\x3b"
+    need = size - len(base) - 3  # the extension's 2-byte header and its terminator
+    blocks = bytearray()
+    while need > 0:
+        n = min(255, need - 1) if need > 1 else 1
+        blocks += bytes([n]) + b"p" * n
+        need -= n + 1
+    data = base[:-1] + b"\x21\xfe" + bytes(blocks) + b"\x00" + b"\x3b"
+    return data
+
+
 class Fake:
     def __init__(self, host_ip, port=8064, posts=12):
         self.host = "%s:%d" % (host_ip, port)
@@ -82,15 +98,15 @@ class Fake:
         self.server.daemon_threads = True
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 
-    def add_posts(self, n, truncated=False):
+    def add_posts(self, n, truncated=False, size=0):
         """Adds n posts at the head of the listing (newest first), their files cut short
-        when `truncated`; returns their ids."""
+        when `truncated`, padded to `size` bytes when given; returns their ids."""
         added = []
         for _ in range(n):
             pid = FIRST_ID + len(self.posts)
             uuid = uuid_for(pid)
             path = "/%s/%s.gif" % (SHARD, uuid)
-            self.files[path] = gif_bytes(pid)
+            self.files[path] = padded_gif(pid, size) if size else gif_bytes(pid)
             if truncated:
                 self.truncated.add(path)
             post = {

@@ -75,6 +75,15 @@ update check on the release image itself.
   again for ever (F-38). The device now waits as long as the server says, and gives such
   a file up until its channel is listed again.
 
+## Fixed since v0.9.0, not yet released
+
+- Without a card, an artwork too large to keep in memory beside the one playing was
+  downloaded again and again, a 5 MB file several times a minute (F-42). It is now tried
+  once per listing of its channel. Found with a fake Makapix server serving files of the
+  largest allowed size on 2026-12-18; real artworks are far smaller.
+- A change of the artwork size limits made in the first seconds after a restart could
+  wait up to the refresh interval to reach the channels (F-43).
+
 ## Fixed in v0.3.1
 
 Found and fixed on 2026-11-23 and 2026-11-25 while working through the
