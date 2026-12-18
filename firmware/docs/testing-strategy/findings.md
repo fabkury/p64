@@ -327,6 +327,22 @@ F-28, F-29 and the divergences of section D) were decided the same day:
   The show never plays an entry outside the limits meanwhile, so the cost was an index
   out of date for up to the refresh interval.
 
+### F-44 After a size change during a cardless walk, no second walk for minutes (to be explained)
+
+- **Seen** (2026-12-18, the hooks lane's run of `memory_worst_smoke.py`, a race in the test:
+  the fake was named while the boot's first listing ran): the walk ended at 14.3 s of
+  uptime ("50 entries in 2 pages"), the size limit had been changed at 9.5 s, while it
+  ran, which marks the channel to be walked again at once (`rewalk`). No other walk of
+  the channel followed in the next 260 s; meanwhile its 50 entries were all answered 404
+  and flagged missing, so the show had nothing to play. With a card (`makapix.cpp`
+  `on_settings_changed`) the same rule works.
+- **Not known**: whether the second walk was held by the cardless walk depth
+  (`policy::end_window_lap`), by the missing entries, or by something else; the serial
+  log shows no refresh failure. The test was fixed (the hooks are set before the
+  restart), so it no longer meets this state.
+- **Next**: a host scenario of the channel state after such a walk (cardless, all entries
+  missing, `next_refresh_us` 0), then the device.
+
 ### What the probes did not break
 
 For the record, served correctly: 40 sequential and 120 parallel `next`; 20 idle

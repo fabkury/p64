@@ -93,11 +93,13 @@ def main():
     try:
         with harness.settings_restored(base) as original, playset_restored(base):
             try:
-                hook(base, card_eject="memory worst case (NC-D3)")
+                # Both hooks before the restart (both persist): set after it, the boot's first
+                # listing can start on the real site and end on the fake (2026-12-18, a run
+                # whose index held real posts that the fake's file host answered 404).
+                hook(base, card_eject="memory worst case (NC-D3)", makapix_host=fake.host)
                 d = reboot(base)
                 check(d is not None and d["storage"]["mode"] == "cardless", "the device runs cardless")
                 up0, panics0 = d["uptime_s"], d["reliability"]["counters"]["panic"]
-                hook(base, makapix_host=fake.host)
                 request(base, "PUT", "/api/v1/settings", {"show": {"main_state": "animation_show", "auto_swap_seconds": 5}})
                 request(base, "POST", "/api/v1/action/play_playset", {"name": "Promoted"})
                 lo = harness.settings(base)["makapix"]["min_size"]
