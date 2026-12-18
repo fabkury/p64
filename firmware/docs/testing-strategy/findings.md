@@ -270,10 +270,28 @@ F-28, F-29 and the divergences of section D) were decided the same day:
   takes the lock found no other.
 - **Test**: `makapix_fake_smoke.py` (hooks lane), phase 2: four posts with files cut short;
   the failures are counted, the device keeps answering and does not restart, none of them
-  plays.
+  plays. After the fix, on the p64b: three standalone runs and the hooks lane, every check
+  of the test passed (the lane's oracle failed it on the internal heap floor, 45.5 KB free
+  against 48 KB, which the private build has missed since 2026-11-22; the public test
+  build passes it).
 - **Learned**: a task whose stack is in PSRAM cannot be unwound over JTAG (OpenOCD reads
   zeros there), but its task control block and the mutex holder can: `xEventListItem.
   pxContainer` names the queue it waits on.
+
+### F-41 The watchdog counter rose twice with no watchdog reset in the log (to be explained)
+
+- **Seen** (2026-12-18, hooks lane on the p64b, `0.3.1+private+test` with the F-40 fix): the
+  oracle reported the lifetime `watchdog` counter moving 0 -> 1 during `hooks_smoke` and
+  1 -> 2 during `cardless_smoke`. The serial capture of the lane holds 25 boots, each with
+  its `reliability: reset reason` line (24 software, 1 panic, as the counters say), and no
+  watchdog message, no `rst:` of a watchdog, no Guru Meditation. The counter is written
+  only at boot, from `esp_reset_reason()` (`reliability.cpp`), so either a boot went
+  unrecorded by the capture (the USB console reopens at every reset) or something else
+  wrote the key. The rerun of the lane an hour later, on the same image, did not move it.
+- **Not known**: which boot it was. The first lane ran right after a device that had been
+  wedged by F-40, halted over JTAG and reflashed; the rerun ran on a clean boot.
+- **Next**: watch it in the next hooks lanes; if it moves again, log `esp_reset_reason()`'s
+  raw value with the RTC's reset cause at boot, so the counter can be matched to a boot.
 
 ### What the probes did not break
 
