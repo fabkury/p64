@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "p64/net/fetch.hpp"
 #include "p64/system/big_alloc.hpp"
+#include "p64/system/test_hooks.hpp"
 #include "sdkconfig.h"
 
 namespace p64::makapix::api {
@@ -76,7 +77,12 @@ bool request_json(const char *method, const std::string &url, const std::string 
 
 }  // namespace
 
-std::string base_url() { return std::string("https://") + CONFIG_P64_MAKAPIX_HOST + "/api"; }
+std::string base_url() {
+#ifdef CONFIG_P64_TEST_HOOKS
+  if (const std::string fake = system::test::makapix_override(); !fake.empty()) return "http://" + fake + "/api";
+#endif
+  return std::string("https://") + CONFIG_P64_MAKAPIX_HOST + "/api";
+}
 
 bool provision(Provision &out, std::string &error) {
   cJSON *body = cJSON_CreateObject();
@@ -320,6 +326,11 @@ bool rotate_token(const std::string &player_key, std::string &token, std::string
 }
 
 std::string download_url(const content::MakapixEntry &e) {
+#ifdef CONFIG_P64_TEST_HOOKS
+  if (const std::string fake = system::test::makapix_override(); !fake.empty()) {
+    return contract::download_url(e, fake.c_str(), false);
+  }
+#endif
 #ifdef CONFIG_P64_MAKAPIX_VAULT_TLS
   return contract::download_url(e, CONFIG_P64_MAKAPIX_VAULT_HOST, true);
 #else

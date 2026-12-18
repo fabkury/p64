@@ -951,15 +951,17 @@ cJSON *test_state() {
   std::string no_imu;
   system::state::get(system::test::kNoImuKey, no_imu);
   cJSON_AddNumberToObject(d, "imu_absent_s", std::atoi(no_imu.c_str()));  // takes effect at the next boot
+  cJSON_AddStringToObject(d, "makapix_host", system::test::makapix_override().c_str());
   return d;
 }
 
 esp_err_t test_get(httpd_req_t *req) { return reply_ok(req, test_state()); }
 
 // POST /api/v1/test: any of {"card_eject": "<reason>" | "", "time_withheld": bool,
-// "hold_worker_ms": N, "imu_absent_s": N, "psram_hold": bytes, "panic": true, "reset": true}. The eject, the
-// time and the IMU persist across reboots until cleared; the eject and the IMU take
-// effect at the next boot.
+// "hold_worker_ms": N, "imu_absent_s": N, "psram_hold": bytes, "makapix_host": "host:port" | "",
+// "panic": true, "reset": true}. The eject, the time, the IMU and the Makapix host persist
+// across reboots until cleared; the eject and the IMU take effect at the next boot, the
+// Makapix host at the next request.
 esp_err_t test_post(httpd_req_t *req) {
   cJSON *body = parse_body(req);
   if (!body) return ESP_OK;
@@ -993,6 +995,15 @@ esp_err_t test_post(httpd_req_t *req) {
     } else {
       system::state::erase(system::test::kNoImuKey);
     }
+  }
+  if (const cJSON *m = cJSON_GetObjectItem(body, "makapix_host"); cJSON_IsString(m) && std::strlen(m->valuestring) < 64) {
+    if (m->valuestring[0]) {
+      system::state::set(system::test::kMakapixKey, m->valuestring);
+    } else {
+      system::state::erase(system::test::kMakapixKey);
+    }
+    system::test::set_makapix_override(m->valuestring);
+    ESP_LOGW(TAG, "test hook: Makapix Club is served by %s", m->valuestring[0] ? m->valuestring : "the real site");
   }
 #if CONFIG_HEAP_TRACING_STANDALONE
   if (const cJSON *t = cJSON_GetObjectItem(body, "heap_trace"); cJSON_IsString(t)) test_heap_trace(t->valuestring);

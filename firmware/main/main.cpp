@@ -296,6 +296,11 @@ extern "C" void app_main() {
       ESP_LOGW(TAG, "test hook: the IMU is withheld for %s s", value.c_str());
     }
     value.clear();
+    if (p64::system::state::get(p64::system::test::kMakapixKey, value) && !value.empty()) {
+      p64::system::test::set_makapix_override(value);
+      ESP_LOGW(TAG, "test hook: Makapix Club is served by %s", value.c_str());
+    }
+    value.clear();
     if (p64::system::state::get(p64::system::test::kEjectKey, value) && !value.empty()) p64::storage::test_eject(value);
   }
 #endif
