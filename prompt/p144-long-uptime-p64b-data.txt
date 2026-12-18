@@ -1,0 +1,1 @@
+I have a p64b device next to me that should have been on for days now. If I connect it via USB (without turning it off), would you be able to use any data from it? In fact, I've just done that -- the unit is connected. The unit is also connected to the same LAN as us and reponds at p64.local.

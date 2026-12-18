@@ -1,0 +1,1 @@
+What are known pending items before we can release firmware version 1.0.0?
