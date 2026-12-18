@@ -129,6 +129,7 @@ python tests/device/ui_smoke.py $p64Url
 | `ws_stall_smoke.py` | Finding F-22 (abuse lane): a WebSocket opened with a small receive buffer and never read, for 90 s, beside one status request a second and a healthy WebSocket client. No answer may take longer than one send timeout (8 s allowed), at most two may be slow, the healthy client keeps its pushes, no restart. |
 | `ws_smoke.py`, `ui_smoke.py` | WebSocket and browser-route checks; inspect scripts for their complete scope. |
 | `soak.py` | Changes playset and swap interval for the run; restores them at normal completion. |
+| `trend.py` | Read only, for days (LONG-3, finding F-07): the status and `diag/memory` every 10 minutes (`--every`) for a week (`--hours`), one JSON line a reading in `reports/trend-<host>.jsonl`; `--report` prints the run since the last restart with the slope per day of the heap figures, the stack high-water marks that fell and the counters that moved. It changes nothing on the device. |
 
 For a short soak:
 

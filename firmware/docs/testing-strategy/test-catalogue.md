@@ -196,7 +196,7 @@ lowest-ever free heap of 2.3 KB (F-07).
 |---|---|---|---|
 | LONG-1 | The 24 h soak of 18.11: Makapix refreshes, downloads, a page open in a browser, a monkey burst every hour | device | no reboot, no stall; and **trends**, not only floors: internal free, largest block, lowest-ever free, PSRAM, every task's stack high-water mark, open sockets, late flips and core 0 load have no slope after the first hour |
 | LONG-2 | The 12 h seamless soak of 18.1 at a 5 s interval | device | the renderer's counters |
-| LONG-3 | A week on the test unit between sessions, sampled every 10 minutes | device | the same trends; answers F-07 on the public image |
+| LONG-3 | A week on the test unit between sessions, sampled every 10 minutes | device (`tests/device/trend.py`, since 2026-12-18) | the same trends; answers F-07 on the public image |
 | LONG-4 | Time compression: every periodic job made frequent (channel refresh, NTP resync, update check, certificate check, the sweep, status publishes) so that a month of them happens in a day | hook | each ran its count; no growth |
 | LONG-5 | Large clock values in the pure modules (the show core, the timeline, the policies) started near every 32-bit boundary | host | no misbehaviour; plus a read-through of every 32-bit time in the shells |
 | LONG-6 | The units in daily use, observed and never disturbed: one status and memory reading a day, kept as a log | device (a scheduled script on the owner's PC) | a record that shows drifts and reboots between releases |

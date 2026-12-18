@@ -159,6 +159,17 @@ F-28, F-29 and the divergences of section D) were decided the same day:
   The floors are checked by `api_smoke.py` and `soak.py` only when someone runs them,
   and the longest instrumented run so far is 55 minutes.
 - **2026-11-25**: a second sample, on the public test build (0.3.0+test) after 41 hours: 54 KB free, a largest block of 28.7 KB (at the floor), lowest free since boot 17.5 KB. Two things found that day take part in such figures: F-35 (a leak of 360 bytes at every update check, and a fragment with it) and F-32 (the transmit buffers).
+- **2026-12-18**: a third sample, the first after the fixes of 0.3.1: the p64b on
+  `0.3.1+private+test` (built 2026-11-25 after 01903e6, so with F-35, F-32, F-22 and F-37),
+  in use and untouched for **71.9 hours** since a power-up: 52 KB free, a largest block of
+  31.7 KB (the value of a fresh boot in Quality mode, above the 28.7 KB floor), lowest free
+  since boot 17.9 KB; PSRAM lowest 13.8 MB, no large buffer refused. Over the run: 1.67
+  million frames, no panel timeout or stall, 779 late frames, 8,433 swaps without a load
+  failure, 201 downloads without a failure, MQTT up. Still one sample: from that day
+  `tests/device/trend.py` reads the same unit every 10 minutes for a week (LONG-3) and
+  `--report` gives the slopes. Not explained: the lifetime panic counter is 19 (18 after
+  2026-11-25) with no crash record kept, so the extra panic cannot be dated; `hooks_smoke.py`
+  panics the device on purpose and may account for it.
 - **Tests**: the trend soak ([test-catalogue.md, long uptime](test-catalogue.md#long-uptime)):
   largest block and lowest-ever free sampled over days, on the public image, with a slope
   limit instead of a floor.
