@@ -201,6 +201,20 @@ def main():
             except Exception as e:  # noqa: BLE001
                 print("FAIL the hook could not be cleared: %s" % e)
                 api_smoke.failures += 1
+        # The card keeps the last listing: until the real site has listed again, the
+        # Promoted index holds the fake's posts, which the real file host does not have
+        # (2026-12-18: the next test restarted the device 6 s after the hook was cleared,
+        # and the cardless test met an index of fake posts at every boot). The settings
+        # put back above change the size limit, which lists every channel again; this
+        # waits for that listing, and makes one if the limit did not change.
+        r0 = refreshes(base)
+        if not wait(20, lambda: refreshes(base) > r0):
+            lo = harness.settings(base)["makapix"]["min_size"]
+            relist(base, 32 if lo != 32 else 16)
+            relist(base, lo)
+        check(bool(wait(120, lambda: refreshes(base) > r0, step=3)),
+              "the device lists from the real site again before the test ends")
+        time.sleep(5)  # the index is written to the card when the walk ends
     finally:
         fake.stop()
         os.makedirs(os.path.join(os.path.dirname(__file__), "reports"), exist_ok=True)
